@@ -1,0 +1,5 @@
+time,delivery,orders,refunded_pct
+Day,Late,48247,2.916243497004995
+Day,On time,96136,3.0300823832903387
+Night,Late,5777,4.3967457157694305
+Night,On time,23566,4.680471866247984

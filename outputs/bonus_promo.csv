@@ -1,0 +1,5 @@
+group,promo,orders,avg_discount,delivery_fee,margin_before_store
+control,NIGHT15,2480,60.127274193548395,25.0,51.44269572580645
+control,no promo,11109,0.0,25.0,64.33883381042398
+free_delivery,NIGHT15,2837,59.55703207613676,0.0,25.14739929502996
+free_delivery,no promo,12917,0.0,0.0,39.91835630564373

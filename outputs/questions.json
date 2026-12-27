@@ -1,0 +1,86 @@
+[
+ {
+  "number": 1,
+  "question": "How many delivered orders are there after cleaning (all 16 weeks)?",
+  "answer": "316,981 delivered orders",
+  "sql": "SELECT count(*) FROM orders;",
+  "note": "The cleaned table holds only delivered orders. Duplicates and test orders are already removed; cancelled orders and refund rows are not counted as orders."
+ },
+ {
+  "number": 2,
+  "question": "What is the net GMV (GMV minus refunds) by city since launch? Rank the cities.",
+  "answer": "1. Bengaluru ₹32,123,772; 2. Mumbai ₹29,164,027; 3. Gurugram ₹17,017,373; 4. Hyderabad ₹16,815,853",
+  "sql": "SELECT city, sum(gmv) - sum(refund) AS net_gmv\nFROM orders\nWHERE since_launch\nGROUP BY city\nORDER BY net_gmv DESC;",
+  "note": "Each order carries its own refund amount, so net GMV is GMV minus refund. A refund counts in the period of the original order, not the date the refund row was stamped."
+ },
+ {
+  "number": 3,
+  "question": "What share of orders since launch are night orders (%)?",
+  "answer": "16.89%",
+  "sql": "SELECT round(100.0 * avg(is_night::INT), 2) AS night_share\nFROM orders\nWHERE since_launch;",
+  "note": "is_night is true for hours 0 to 3 IST. The average of a 1/0 flag is the share. This only works after UTC timestamps are converted to IST."
+ },
+ {
+  "number": 4,
+  "question": "What is the average order value (GMV) of night orders and of day orders since launch?",
+  "answer": "Night ₹475.08; day ₹575.30",
+  "sql": "SELECT is_night, round(avg(gmv), 2) AS aov\nFROM orders\nWHERE since_launch\nGROUP BY is_night ORDER BY is_night DESC;",
+  "note": "AOV uses GMV before discounts and refunds, as the question specifies GMV. Night baskets are about ₹100 smaller."
+ },
+ {
+  "number": 5,
+  "question": "What is the on-time % for night and for day orders since launch?",
+  "answer": "Night 80.31%; day 66.58%",
+  "sql": "SELECT is_night,\n  round(100.0 * avg((delivered_minutes <= promised_minutes)::INT), 2)\nFROM orders\nWHERE since_launch\nGROUP BY is_night ORDER BY is_night DESC;",
+  "note": "An order is on time if it took no longer than the promised minutes. Delivering exactly on the promised minute counts as on time."
+ },
+ {
+  "number": 6,
+  "question": "What is the contribution margin per order for night and day orders since launch?",
+  "answer": "Night −₹21.52; day ₹97.17",
+  "sql": "WITH s AS (\n  SELECT o.*, 0.22*(gmv-discount) + delivery_fee\n              - r.rider_cost_per_order - 7 AS cm\n  FROM orders o JOIN rider_cost r ON r.hour = hour(o.created_ist)\n  WHERE since_launch),\nnights AS (\n  SELECT date_diff('day', DATE '2026-09-28',\n         max(created_ist)::DATE) + 1 AS n FROM orders),\nstore_cost AS (\n  SELECT 2300.0 * n * (SELECT count(*) FROM stores\n                       WHERE night_enabled) AS cost FROM nights)\nSELECT is_night,\n  (sum(cm) - CASE WHEN is_night THEN any_value(cost) ELSE 0 END)\n  / count(*) AS cm_per_order\nFROM s CROSS JOIN store_cost\nGROUP BY is_night ORDER BY is_night DESC;",
+  "note": "Margin = 22% × (GMV − discount) + delivery fee − rider cost for that hour − ₹7 packaging. Night also carries ₹2,300 for each of 16 night stores for each of 56 nights, including store-nights with no orders. Refunds are not deducted, following the cost sheet's definition of net revenue. Deducting the full refunded GMV gives night −₹34.44 and day ₹86.76; state which you used."
+ },
+ {
+  "number": 7,
+  "question": "Which city has the most negative contribution margin per night order?",
+  "answer": "Hyderabad. Hyderabad −₹52.14, Gurugram −₹50.65, Mumbai −₹9.41, Bengaluru −₹1.77",
+  "sql": "WITH s AS (\n  SELECT o.*, 0.22*(gmv-discount) + delivery_fee\n              - r.rider_cost_per_order - 7 AS cm\n  FROM orders o JOIN rider_cost r ON r.hour = hour(o.created_ist)\n  WHERE since_launch),\nnights AS (\n  SELECT date_diff('day', DATE '2026-09-28',\n         max(created_ist)::DATE) + 1 AS n FROM orders),\nnight AS (\n  SELECT city, sum(cm) AS cm, count(*) AS orders\n  FROM s WHERE is_night GROUP BY city),\nnight_stores AS (\n  SELECT city, count(*) AS k FROM stores\n  WHERE night_enabled GROUP BY city)\nSELECT city, (cm - 2300.0 * n * k) / orders AS cm_per_order\nFROM night JOIN night_stores USING (city) CROSS JOIN nights\nORDER BY cm_per_order;",
+  "note": "Each city carries the store cost of its own night stores. All four cities are negative; Hyderabad is worst and Gurugram is close behind."
+ },
+ {
+  "number": 8,
+  "question": "What is the night repeat rate since launch?",
+  "answer": "85.72% of 8,968 night customers",
+  "sql": "WITH c AS (\n  SELECT customer_id, count(*) AS n\n  FROM orders\n  WHERE since_launch AND is_night\n  GROUP BY customer_id)\nSELECT round(100.0 * avg((n >= 2)::INT), 2), count(*) FROM c;",
+  "note": "The base is customers with at least one night order. The result is the share of them with two or more."
+ },
+ {
+  "number": 9,
+  "question": "What is the refund rate (refunded GMV as % of GMV) for night and day orders?",
+  "answer": "Night 2.72%; day 1.81%",
+  "sql": "SELECT is_night, round(100.0 * sum(refund) / sum(gmv), 2)\nFROM orders\nWHERE since_launch\nGROUP BY is_night ORDER BY is_night DESC;",
+  "note": "This is a value-based rate (rupees refunded divided by rupees sold), not a count of refunded orders. Night/day follows the original order's time."
+ },
+ {
+  "number": 10,
+  "question": "How many duplicate order rows did you remove?",
+  "answer": "3,702 rows",
+  "sql": "SELECT count(*) - count(DISTINCT (order_id, status))\nFROM raw;",
+  "note": "A duplicate is a repeat of the same order_id and status. Some copies differ in city spelling or time zone, so matching whole rows would find only 1,133."
+ },
+ {
+  "number": 11,
+  "question": "How many raw rows have timestamps stamped in UTC?",
+  "answer": "102,224 rows",
+  "sql": "SELECT count(*) FROM raw\nWHERE created_at LIKE '%Z';",
+  "note": "Count this on the raw file, before removing anything. UTC values end in Z, and they are exactly the legacy_pos rows."
+ },
+ {
+  "number": 12,
+  "question": "Night orders per assigned user, free delivery against control, and % lift?",
+  "answer": "Free delivery 0.747; control 0.650; lift +14.9%",
+  "sql": "WITH n AS (\n  SELECT customer_id, count(*) AS orders\n  FROM orders\n  WHERE since_launch AND is_night\n  GROUP BY customer_id)\nSELECT experiment_group, count(*) AS users,\n  avg(coalesce(orders, 0)) AS per_user\nFROM experiment LEFT JOIN n USING (customer_id)\nGROUP BY experiment_group ORDER BY experiment_group DESC;",
+  "note": "The LEFT JOIN keeps assigned users who never ordered at night, counted as zero. The 95% confidence interval for the difference is 0.067 to 0.126 orders per user. The lift fades: by week since launch it was 36.6, 27.2, 12.0, 14.4, 10.2, 12.5, 7.5 and 0.0%."
+ }
+]
