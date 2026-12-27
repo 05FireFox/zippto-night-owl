@@ -1,8 +1,8 @@
-﻿# Zippto Night Owl Analytics
+# Zippto Night Owl Analytics
 
-[![Live Dashboard](https://img.shields.io/badge/Live_Dashboard-Open-F59E0B?style=for-the-badge&labelColor=18181B)](https://zippto-night-owl-z5gnmnyfm73tcz4giqr3ym.streamlit.app/)
-[![Report PDF](https://img.shields.io/badge/Report_PDF-Read-F59E0B?style=for-the-badge&labelColor=18181B)](report/Zippto_Night_Owl_report.pdf)
-[![SQL](https://img.shields.io/badge/SQL-12_Questions-F59E0B?style=for-the-badge&labelColor=18181B)](sql/questions.sql)
+[![Live Dashboard](docs/badges/dashboard.svg)](https://zippto-night-owl-z5gnmnyfm73tcz4giqr3ym.streamlit.app/)
+[![Report PDF](docs/badges/report.svg)](report/Zippto_Night_Owl_report.pdf)
+[![SQL](docs/badges/sql.svg)](sql/questions.sql)
 
 **Author:** Praneet
 
